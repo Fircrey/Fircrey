@@ -362,22 +362,20 @@ INTRO = ("Soy cofundador y COO de Magnor, una empresa de desarrollo de software 
          "proyectos a medida. Llevo proyectos de la idea a producción: requerimientos, arquitectura, desarrollo "
          "web y móvil, integraciones y despliegue. Estudio Ingeniería de Sistemas en la Universidad Jorge Tadeo "
          "Lozano (8.º semestre) y soy técnico en Electricidad y Electrónica.")
-TYPE_CPS = 55  # caracteres por segundo del efecto de máquina de escribir
+TYPE_CPS = 90  # caracteres por segundo del efecto de máquina de escribir
 
 
 def intro(t: dict) -> str:
-    """La intro como cuadro de diálogo de RPG: retrato, placa con el nombre y
-    texto que se escribe una sola vez y queda fijo."""
+    """La intro como cuadro de diálogo de RPG: el retrato habla mientras el texto
+    se escribe (una sola vez); después sonríe, quieto, y solo parpadea."""
     import pixel
 
-    S = 4
-    busts = [pixel.from_png(PIXEL / "portrait" / f"idle{i}.png") for i in range(2)]
-    size, lh = 21, 31
+    size, lh = 21.5, 34
     px0, py0 = 26, 46                       # esquina del cuadro (deja sitio a la placa)
-    pw = 200                                # columna del retrato
+    pw = 246                                # columna del retrato
     tx = px0 + pw + 40
-    lines = SANS[400].wrap(INTRO, size, W - tx - 70)
-    bh = max(len(lines) * lh + 64, 230)
+    lines = SANS[400].wrap(INTRO, size, W - tx - 58)
+    bh = max(len(lines) * lh + 64, 270)
     h = py0 + bh + 18
     box_w = W - 2 * px0
     bg = "#0B1E2B"
@@ -392,10 +390,18 @@ def intro(t: dict) -> str:
     # retrato
     fx, fy, fs = px0 + 34, py0 + 34, pw - 20
     b.append(f'<rect x="{fx}" y="{fy}" width="{fs}" height="{bh - 68}" fill="#10293A" stroke="#22C3D6" stroke-width="3" shape-rendering="crispEdges"/>')
-    bw, bht = len(busts[0][0]) * S, len(busts[0]) * S
-    ox, oy = fx + (fs - bw) / 2, fy + bh - 68 - bht
-    b.append(f'<g shape-rendering="crispEdges"><g class="pb0">{pixel.to_paths(busts[0], S, ox, oy)}</g>'
-             f'<g class="pb1">{pixel.to_paths(busts[1], S, ox, oy)}</g></g>')
+    fh = bh - 68
+    b.append(f'<clipPath id="pf"><rect x="{fx + 1.5}" y="{fy + 1.5}" width="{fs - 3}" height="{fh - 3}"/></clipPath><g clip-path="url(#pf)">'
+             # Bogotá de noche, la misma del banner, oscurecida para que mande la cara
+             f'<image href="{pixel.png_data_uri(PIXEL / "bg-bogota.png")}" x="{fx - 100}" y="{fy - 98}" width="800" height="338" '
+             f'preserveAspectRatio="none" style="image-rendering:crisp-edges;image-rendering:pixelated"/>'
+             f'<rect x="{fx}" y="{fy}" width="{fs}" height="{fh}" fill="#0B1434" fill-opacity=".38"/>')
+    for i in range(4):  # 0 sonrisa, 1 y 2 hablando, 3 parpadeo
+        href, iw, ih = pixel.smooth_png(PIXEL / "portrait" / f"talk{i}.png")
+        ph = fh - 10
+        pw_ = ph * iw / ih
+        b.append(f'<image class="pt{i}" href="{href}" x="{_num(fx + (fs - pw_) / 2)}" y="{_num(fy + fh - ph)}" width="{_num(pw_)}" height="{_num(ph)}"/>')
+    b.append(f'</g><rect x="{fx}" y="{fy}" width="{fs}" height="{fh}" stroke="#22C3D6" stroke-width="3" shape-rendering="crispEdges"/>')
 
     # placa con el nombre
     name = "JESÚS PACHÓN"
@@ -408,7 +414,7 @@ def intro(t: dict) -> str:
     css = []
     t0 = 0.6
     for i, line in enumerate(lines):
-        y = py0 + 58 + i * lh
+        y = round(py0 + (bh - len(lines) * lh) / 2 + 25) + i * lh
         k = line.find("Magnor")
         if k < 0:
             b.append(text(SANS[400], line, tx, y, size, "#E6F3F6"))
@@ -420,7 +426,7 @@ def intro(t: dict) -> str:
         lw = SANS[400].width(line, size) + 12
         dur = len(line) / TYPE_CPS
         b.append(f'<rect class="tp" style="animation-duration:{dur:.2f}s;animation-delay:{t0:.2f}s;'
-                 f'animation-timing-function:steps({len(line)})" x="{tx - 2}" y="{y - size - 4}" width="{_num(lw + 4)}" height="{lh}" fill="{bg}"/>')
+                 f'animation-timing-function:steps({len(line)})" x="{tx - 2}" y="{_num(y - size - 4)}" width="{_num(lw + 4)}" height="{lh}" fill="{bg}"/>')
         t0 += dur + 0.12
     b.append(f'<path class="nx" style="animation-delay:{t0:.2f}s" d="M{px0 + box_w - 56} {py0 + bh - 46}h18l-9 10z" fill="#22C3D6"/>')
 
@@ -428,7 +434,15 @@ def intro(t: dict) -> str:
     css.append(".tp{transform-box:fill-box;transform-origin:100% 50%;transform:scaleX(0);animation-name:tp;animation-fill-mode:both}"
                "@keyframes tp{from{transform:scaleX(1)}to{transform:scaleX(0)}}")
     css.append(".nx{animation:nx 1s steps(1) infinite both}@keyframes nx{0%{opacity:1}50%{opacity:0}}")
-    css.append(pixel.vis_css("pb1", [(3.2, 3.5)], 3.5) + ".pb0{opacity:1}")
+    # boca: secuencia irregular de 0,9 s que se repite solo mientras se escribe
+    beat, talk = 0.9, {1: [0, 3, 6], 2: [1, 4, 7]}  # tiempos (de 9) en que se ve cada boca
+    reps = max(1, round((t0 - 0.6) / beat))
+    for k, on in talk.items():
+        kf = "".join(f"{100 * n / 9:.2f}%{{opacity:{int(n in on)}}}" for n in range(10))
+        css.append(f".pt{k}{{opacity:0;animation:pt{k} {beat}s steps(1) .6s {reps}}}@keyframes pt{k}{{{kf}}}")
+    # parpadeo: uno simple y uno doble cada 9 s, cuando ya terminó de hablar
+    css.append(f".pt3{{opacity:0;animation:pt3 9s steps(1) {0.6 + reps * beat:.2f}s infinite}}@keyframes pt3{{0%{{opacity:0}}18%{{opacity:1}}19.6%{{opacity:0}}"
+               "66%{opacity:1}67.6%{opacity:0}70%{opacity:1}71.4%{opacity:0}}")
     return svg(W, h, "Jesús Pachón: " + INTRO, "".join(b), "".join(css))
 
 
