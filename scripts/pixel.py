@@ -80,6 +80,20 @@ def png_data_uri(path) -> str:
     return "data:image/png;base64," + base64.b64encode(open(path, "rb").read()).decode()
 
 
+def smooth_png(path, k: int = 4) -> tuple[str, int, int]:
+    """PNG ampliado x`k` para que el navegador lo reduzca suavizado: conserva
+    las caras con píxeles pequeños. Devuelve (data URI, ancho y alto nativos)."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    im = Image.open(path).convert("RGBA")
+    buf = io.BytesIO()
+    im.resize((im.width * k, im.height * k), Image.NEAREST).quantize(64, method=Image.Quantize.FASTOCTREE).save(buf, "PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode(), im.width, im.height
+
+
 def cycle_css(cls: str, n: int, dur: float) -> str:
     """Cicla n fotogramas (.cls0 … .cls{n-1}) con opacidad por pasos."""
     out = [f".{cls}{i}{{opacity:{1 if i == 0 else 0};animation:{cls}{i} {dur}s steps(1) infinite}}" for i in range(n)]
